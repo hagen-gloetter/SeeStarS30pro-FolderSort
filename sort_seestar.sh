@@ -21,15 +21,16 @@ Sort ZWO SeeStar S30 Pro sub-frames into a Siril-ready folder structure.
   --dry-run   Print what would happen without moving any files, and
               do not write to the log file
 
-Output structure:
+Output structure (aligned with python-nina-fits-organizer's naming scheme,
+see https://github.com/hagen-gloetter/python-nina-fits-organizer):
   OUTPUT_DIR/
-    <Object>-<YYYY-MM-DD>/
-      lights/           FITS sub-frames
-      lights_jpg/       JPG previews and thumbnails
-      darks/            dark frames (if present)
-      flats/            flat frames (if present)
-      biases/           bias frames (if present)
-      seestar_stacked/  SeeStar pre-stack result (moved from MyWorks/)
+    <YYYY-MM-DD>_<Object>/
+      LIGHT/            FITS sub-frames
+      LIGHT_JPG/        JPG previews and thumbnails
+      DARK/             dark frames (if present)
+      FLAT/             flat frames (if present)
+      BIAS/             bias frames (if present)
+      PROCESSING/       SeeStar pre-stack result (moved from MyWorks/)
 
 Multiple nights for the same object produce separate dated session folders.
 The SeeStar pre-stack folder is placed into the most recent session folder.
@@ -344,23 +345,23 @@ for sub_dir in "$MYWORKS"/*_sub; do
 
         # Frame type from filename prefix
         case "$fname" in
-            Light_*) ftype="lights" ;;
-            Dark_*)  ftype="darks" ;;
-            Flat_*)  ftype="flats" ;;
-            Bias_*)  ftype="biases" ;;
-            *)       ftype="other" ;;
+            Light_*) ftype="LIGHT" ;;
+            Dark_*)  ftype="DARK" ;;
+            Flat_*)  ftype="FLAT" ;;
+            Bias_*)  ftype="BIAS" ;;
+            *)       ftype="OTHER" ;;
         esac
 
         # JPG files (previews, thumbnails) go to a dedicated subfolder
         case "$fname" in
-            *.jpg|*.JPG|*.jpeg|*.JPEG) subdir="${ftype}_jpg" ;;
+            *.jpg|*.JPG|*.jpeg|*.JPEG) subdir="${ftype}_JPG" ;;
             *)                          subdir="$ftype" ;;
         esac
 
-        dest="${OUTPUT_DIR}/${obj_norm}-${date_label}/${subdir}"
+        dest="${OUTPUT_DIR}/${date_label}_${obj_norm}/${subdir}"
         make_dir "$dest"
         move_item "$filepath" "$dest" "$subdir"
-        session_dirs+=("${obj_norm}-${date_label}")
+        session_dirs+=("${date_label}_${obj_norm}")
 
     done < <(find "$sub_dir" -type f -print0)
 
@@ -369,11 +370,11 @@ for sub_dir in "$MYWORKS"/*_sub; do
     # of overwriting, so re-running the script is safe.
     stacked_src="${MYWORKS}/${obj_original}"
     if [[ -d "$stacked_src" && -n "$latest_date_raw" ]]; then
-        stacked_dest="${OUTPUT_DIR}/${obj_norm}-$(fmt_date "$latest_date_raw")/seestar_stacked"
+        stacked_dest="${OUTPUT_DIR}/$(fmt_date "$latest_date_raw")_${obj_norm}/PROCESSING"
         make_dir "$(dirname "$stacked_dest")"
         if [[ -d "$stacked_dest" ]]; then
             log "Merge SeeStar-Stack-Ordner: $stacked_src -> $stacked_dest"
-            merge_directory_contents "$stacked_src" "$stacked_dest" "seestar_stacked"
+            merge_directory_contents "$stacked_src" "$stacked_dest" "PROCESSING"
         elif [[ "$DRY_RUN" == true ]]; then
             printf '  [dry-run] %-55s → %s/\n' "${obj_original}/" "$stacked_dest"
             total_moved=$(( total_moved + 1 ))
@@ -381,7 +382,7 @@ for sub_dir in "$MYWORKS"/*_sub; do
             if mv -- "$stacked_src" "$stacked_dest"; then
                 log "Verschiebe: $stacked_src -> $stacked_dest"
                 total_moved=$(( total_moved + 1 ))
-                files_by_type["seestar_stacked"]=$(( ${files_by_type["seestar_stacked"]:-0} + 1 ))
+                files_by_type["PROCESSING"]=$(( ${files_by_type["PROCESSING"]:-0} + 1 ))
             else
                 log "FEHLER beim Verschieben: $stacked_src -> $stacked_dest"
                 echo "  [FEHLER] ${obj_original}/ konnte nicht verschoben werden" >&2
